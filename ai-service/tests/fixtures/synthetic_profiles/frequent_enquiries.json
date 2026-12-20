@@ -1,0 +1,17 @@
+{
+  "bureau_name": "Synthetic test bureau",
+  "report_date": "2026-06-30",
+  "credit_accounts": [{
+    "lender_name": "Synthetic lender E", "account_type": "instalment loan",
+    "account_status": "closed", "opened_at": "2024-06-30", "closed_at": "2026-03-15",
+    "current_balance": "0", "overdue_amount": "0",
+    "payment_records": [{"payment_period": "2026-03-01", "days_past_due": 0, "payment_status": "on time"}]
+  }],
+  "credit_enquiries": [
+    {"enquiry_date": "2026-02-10", "enquiry_type": "loan application", "lender_name": "Synthetic lender F"},
+    {"enquiry_date": "2026-04-01", "enquiry_type": "card application", "lender_name": "Synthetic lender G"},
+    {"enquiry_date": "2026-04-02", "enquiry_type": "loan application", "lender_name": "Synthetic lender H"},
+    {"enquiry_date": "2026-05-18", "enquiry_type": "card application", "lender_name": "Synthetic lender I"},
+    {"enquiry_date": "2026-06-30", "enquiry_type": "loan application", "lender_name": "Synthetic lender J"}
+  ]
+}

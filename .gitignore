@@ -1,0 +1,42 @@
+# Node dependencies
+node_modules/
+
+# Local environment files and secrets
+.env
+.env.*
+*.env
+*.env.*
+.envrc
+
+# Python virtual environments and bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Build and distribution outputs
+build/
+dist/
+*.egg-info/
+
+# Editor settings and temporary files
+.idea/
+.vscode/
+.vs/
+*.suo
+*.swp
+*.swo
+*~
+
+
+# Private reports and database backups
+*.pdf
+*.db
+*.sqlite
+*.sqlite3
+*.backup
+*.dump
+
+# Keep safe environment templates in Git
+!.env.example
+!**/.env.example

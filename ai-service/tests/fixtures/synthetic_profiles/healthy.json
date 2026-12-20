@@ -1,0 +1,19 @@
+{
+  "bureau_name": "Synthetic test bureau",
+  "report_date": "2026-06-30",
+  "credit_accounts": [{
+    "lender_name": "Synthetic lender A",
+    "account_type": "credit card",
+    "account_status": "active",
+    "opened_at": "2024-06-30",
+    "credit_limit": "50000",
+    "current_balance": "6000",
+    "overdue_amount": "0",
+    "payment_records": [
+      {"payment_period": "2026-04-01", "due_amount": "4800", "paid_amount": "4800", "days_past_due": 0, "payment_status": "on time"},
+      {"payment_period": "2026-05-01", "due_amount": "5300", "paid_amount": "5300", "days_past_due": 0, "payment_status": "on time"},
+      {"payment_period": "2026-06-01", "due_amount": "6100", "paid_amount": "6100", "days_past_due": 0, "payment_status": "on time"}
+    ]
+  }],
+  "credit_enquiries": []
+}

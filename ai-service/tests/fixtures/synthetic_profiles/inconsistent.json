@@ -1,0 +1,16 @@
+{
+  "report_date": "2026-06-30",
+  "credit_accounts": [
+    {
+      "lender_name": "Synthetic lender K", "account_type": "credit card",
+      "credit_limit": null, "current_balance": null, "overdue_amount": null
+    },
+    {
+      "lender_name": "Synthetic lender L", "account_type": "credit card",
+      "account_status": "closed", "opened_at": "2026-05-01", "closed_at": "2026-04-01",
+      "current_balance": "120", "overdue_amount": "450",
+      "payment_records": [{"payment_period": "2026-07-01", "days_past_due": 15, "payment_status": "missed"}]
+    }
+  ],
+  "credit_enquiries": [{"enquiry_date": null}, {"enquiry_date": "2026-07-05", "enquiry_type": "card application"}]
+}

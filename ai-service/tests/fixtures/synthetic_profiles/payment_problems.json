@@ -1,0 +1,15 @@
+{
+  "bureau_name": "Synthetic test bureau",
+  "report_date": "2026-06-30",
+  "credit_accounts": [{
+    "lender_name": "Synthetic lender D", "account_type": "instalment loan",
+    "account_status": "delinquent", "opened_at": "2025-06-30",
+    "current_balance": "42000", "overdue_amount": "3500",
+    "payment_records": [
+      {"payment_period": "2026-04-01", "due_amount": "3500", "paid_amount": "3500", "days_past_due": 6, "payment_status": "late"},
+      {"payment_period": "2026-05-01", "due_amount": "3500", "paid_amount": "3500", "days_past_due": 0, "payment_status": "on time"},
+      {"payment_period": "2026-06-01", "due_amount": "3500", "paid_amount": "0", "days_past_due": null, "payment_status": "missed"}
+    ]
+  }],
+  "credit_enquiries": []
+}

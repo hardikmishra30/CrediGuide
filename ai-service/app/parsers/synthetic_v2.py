@@ -1,0 +1,151 @@
+"""CrediGuide synthetic table layout. Never route real bureau documents here."""
+import re
+from datetime import date, datetime
+from decimal import Decimal
+
+from pydantic import ValidationError
+
+from ..analysis.models import CreditReport
+from .common import ParseError
+
+BANNER = "SAMPLE — FICTIONAL DATA — NOT AN OFFICIAL CREDIT REPORT"
+TITLE = "Consumer Credit Information Report"
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+ACCOUNT = re.compile(r"Account (\d+) of (\d+)\s*\|\s*(Credit Card|Personal Loan)\s*\|\s*([^|]+?)\s*\|\s*Report Ref: ACC-(\d+)")
+WINDOW = re.compile(r"Payment History \(last 36 months: ([A-Z][a-z]{2})-(\d{4}) to ([A-Z][a-z]{2})-(\d{4})\)")
+STATUS = {"000": "on time", "030": "late", "060": "late", "090": "late", "120": "late",
+          "150": "late", "180": "late", "XXX": None, "---": "not opened", "CLS": "closed", "SET": "settled"}
+
+
+def check(condition):
+    if not condition:
+        raise ParseError("invalid_report_data")
+
+
+def amount(value):
+    if value == "Not Reported":
+        return None
+    check(re.fullmatch(r"(?:\d+|\d{1,3}(?:,\d{2})*,\d{3})(?:\.\d+)?", value))
+    return Decimal(value.replace(",", ""))
+
+
+def day(value):
+    return None if value in ("—", "Not Reported") else datetime.strptime(value, "%d-%m-%Y").date()
+
+
+def columns(line):
+    return re.split(r"\s{2,}", line.strip())
+
+
+def history(lines):
+    window = WINDOW.fullmatch(lines[0])
+    check(window)
+    start_month, start_year, end_month, end_year = window.groups()
+    start = int(start_year) * 12 + MONTHS.index(start_month)
+    end = int(end_year) * 12 + MONTHS.index(end_month)
+    check(end - start == 35)
+    records = {}
+    offsets = None
+    for line in lines[1:]:
+        if line == lines[0]:  # repeated caption at a page break
+            continue
+        if line.split() == ["Year", *MONTHS]:
+            offsets = [m.start() for m in re.finditer(r"\S+", line)][1:]
+            continue
+        check(offsets and re.match(r"^\d{4}\s", line))
+        year = int(line[:4])
+        check(start // 12 <= year <= end // 12 and not line[4:offsets[0]].strip())
+        for month, left in enumerate(offsets):
+            right = offsets[month+1] if month < 11 else len(line)
+            code = line[left:right].strip()
+            period = year * 12 + month
+            if not start <= period <= end:
+                check(not code)
+                continue
+            check(code in STATUS and period not in records)
+            records[period] = dict(payment_period=date(year, month+1, 1), history_code=code,
+                                   days_past_due=0 if code == "000" else None, payment_status=STATUS[code])
+    check(len(records) == 36)
+    return [records[p] for p in range(start, end+1)]
+
+
+def account(header, lines):
+    _, _, kind, lender, _ = header.groups()
+    fields = {}
+    for i, line in enumerate(lines):
+        if WINDOW.fullmatch(line):
+            break
+        check(not re.match(r"^(?:Year\s|\d{4}\s|Account \d|Payment History)", line))
+        cells = columns(line)
+        # The principal/settlement captions wrap onto a second line; the amounts
+        # are both on the first line. Do not interpret the label continuation.
+        for label, value in zip(cells[::2], cells[1::2]):
+            check(label not in fields)
+            fields[label] = value
+    else:
+        raise ParseError("invalid_report_data")
+    check(fields["Account Type"] == kind and fields["Member Name"] == lender)
+    status = fields["Account Status"]
+    check(status in {"Active", "Closed", "Settled"})
+    dpd = fields["Days Past Due"]
+    asset = fields["Asset Classification"]
+    result = dict(lender_name=lender, account_type=kind, account_status=status,
+                  asset_classification=None if asset == "Not Reported" else asset,
+                  opened_at=day(fields["Date Opened"]), closed_at=day(fields["Date Closed"]),
+                  reported_at=day(fields["Date Reported"]), current_balance=amount(fields["Current Balance (₹)"]),
+                  overdue_amount=amount(fields["Amount Overdue (₹)"]),
+                  current_dpd=None if dpd == "Not Reported" else int(dpd), payment_records=history(lines[i:]))
+    if kind == "Credit Card":
+        result["credit_limit"] = amount(fields["Credit Limit (₹)"])
+    else:
+        result.update(sanctioned_amount=amount(fields["Sanctioned Amount (₹)"]), emi_amount=amount(fields["EMI Amount (₹)"]))
+    if status == "Settled":
+        result.update(principal_at_default=amount(fields["Outstanding Principal at"]),
+                      settlement_paid=amount(fields["Settlement Amount Paid"]), written_off=amount(fields["Amount Written Off (₹)"]))
+    return result
+
+
+def parse(pages):
+    try:
+        return parse_tables(pages)
+    except (KeyError, ValueError, ValidationError):
+        raise ParseError("invalid_report_data") from None
+
+
+def parse_tables(pages):
+    check(TITLE in pages[0] and any(s.startswith("Synthetic test document generated by CrediGuide tooling.") for s in pages[0]))
+    lines = []
+    for number, page in enumerate(pages, 1):
+        check(len(page) >= 3 and page[0] == page[-1] == BANNER and
+              re.search(rf"CrediGuide synthetic test fixture\s*\|.*Page {number} of {len(pages)}$", page[-2]))
+        lines.extend(page[1:-2])
+    def right_date(label):
+        matches = [cells[-1] for line in pages[0] if len(cells := columns(line)) == 4 and cells[-2] == label]
+        check(len(matches) == 1)
+        return day(matches[0])
+
+    first = lines.index("10. Account Details - Credit Cards")
+    enquiries_at = lines.index("11. Credit Enquiries (Last 36 Months)")
+    summary_at = lines.index("12. Summary of Reported Financial Information")
+    check(first < enquiries_at < summary_at and "14. Legends" in lines[summary_at:])
+    details = [s for s in lines[first+1:enquiries_at] if s not in {
+        "10. Account Details - Credit Cards", "10. Account Details - Personal Loans"}]
+    headers = [(i, m) for i, s in enumerate(details) if (m := ACCOUNT.fullmatch(s))]
+    check(headers and headers[0][0] == 0)
+    accounts = []
+    for idx, (i, match) in enumerate(headers):
+        check(int(match[1]) == int(match[5]) == idx+1 and int(match[2]) == len(headers))
+        boundary = headers[idx+1][0] if idx+1 < len(headers) else len(details)
+        accounts.append(account(match, details[i+1:boundary]))
+
+    enquiries = []
+    for line in lines[enquiries_at+1:summary_at]:
+        cells = columns(line)
+        if cells == ["Enquiry Ref", "Enquiry Date", "Member Name", "Purpose", "Amount (₹)"]:
+            continue
+        check(len(cells) == 5 and cells[0] == f"ENQ-{len(enquiries)+1:02d}")
+        enquiries.append(dict(enquiry_date=day(cells[1]), lender_name=cells[2], enquiry_type=cells[3], amount=amount(cells[4])))
+    count = [columns(s)[1] for s in lines[:first] if s.startswith("Last 36 Months (Total)")]
+    check(count == [str(len(enquiries))])
+    return CreditReport(bureau_name="CrediGuide synthetic fixture", report_date=right_date("Report Date"),
+                        data_as_of=right_date("Data As Of"), credit_accounts=accounts, credit_enquiries=enquiries)
